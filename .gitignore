@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.env
+.env.local
+.antigravity/
+.agents/
+.gemini/
+.vscode/
+*.log
+.DS_Store

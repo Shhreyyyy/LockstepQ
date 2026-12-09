@@ -1,0 +1,61 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum EventStatus {
+  PENDING
+  PROCESSING
+  DELIVERED
+  RETRYING
+  DEAD_LETTER
+}
+
+model WebhookEndpoint {
+  id            String         @id @default(cuid())
+  name          String         @unique
+  targetUrl     String
+  signingSecret String
+  isActive      Boolean        @default(true)
+  createdAt     DateTime       @default(now())
+  events        WebhookEvent[]
+}
+
+model WebhookEvent {
+  id             String            @id @default(cuid())
+  endpointId     String
+  endpoint       WebhookEndpoint   @relation(fields: [endpointId], references: [id], onDelete: Cascade)
+  idempotencyKey String            @unique
+  eventType      String
+  payload        Json
+  signature      String
+  status         EventStatus       @default(PENDING)
+  attemptCount   Int               @default(0)
+  maxAttempts    Int               @default(3)
+  nextRetryAt    DateTime?
+  lastError      String?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+  attempts       DeliveryAttempt[]
+
+  @@index([status, createdAt])
+  @@index([createdAt])
+}
+
+model DeliveryAttempt {
+  id            String       @id @default(cuid())
+  eventId       String
+  event         WebhookEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  attemptNumber Int
+  httpStatus    Int?
+  latencyMs     Int
+  responseBody  String?
+  errorMessage  String?
+  createdAt     DateTime     @default(now())
+
+  @@index([eventId, attemptNumber])
+}
