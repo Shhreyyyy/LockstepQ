@@ -58,21 +58,47 @@ const BACKOFF_MODES: Array<{
   },
 ];
 
+const RECEIVER_STATUS_HINT: Record<ReceiverMode, { text: string; classes: string }> = {
+  HEALTHY: {
+    text: "Healthy: Delivering 200 OK",
+    classes: "border-emerald-500/30 bg-emerald-500/10 text-emerald-300",
+  },
+  FLAKY_500: {
+    text: "Fault Active: Returning 500 → Retries → DLQ",
+    classes: "border-rose-500/30 bg-rose-500/10 text-rose-300",
+  },
+  TIMEOUT: {
+    text: "Fault Active: 5s Hang → 3s Abort → DLQ",
+    classes: "border-amber-500/30 bg-amber-500/10 text-amber-300",
+  },
+  RATE_LIMIT_429: {
+    text: "Fault Active: Returning 429 → Retries → DLQ",
+    classes: "border-orange-500/30 bg-orange-500/10 text-orange-300",
+  },
+};
+
 export function ChaosControlPanel({
   config,
   isUpdating,
   onUpdate,
 }: ChaosControlPanelProps) {
+  const statusHint = RECEIVER_STATUS_HINT[config.receiverMode];
+
   return (
     <section className="rounded-xl border border-zinc-800/90 bg-zinc-900/70 p-4 sm:p-5">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-sm font-semibold text-zinc-100">
               Chaos Simulator & Retry Policy
             </h2>
             <span className="rounded-md border border-zinc-700/80 bg-zinc-800/80 px-2 py-0.5 text-[11px] font-medium text-zinc-400">
               Live Redis State
+            </span>
+            <span
+              className={`rounded-md border px-2 py-0.5 text-[11px] font-medium ${statusHint.classes}`}
+            >
+              {statusHint.text}
             </span>
           </div>
           <p className="mt-1 flex items-center gap-1.5 text-xs text-zinc-400">

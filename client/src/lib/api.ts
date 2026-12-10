@@ -59,11 +59,17 @@ export function updateChaosConfig(config: Partial<ChaosConfig>): Promise<ChaosCo
 
 export function triggerDemoWebhook(
   mode: "single" | "burst" | "duplicate",
-  eventType?: string
+  eventType?: string,
+  customTargetUrl?: string
 ): Promise<DuplicateTriggerResponse | { accepted?: boolean; count?: number }> {
+  const trimmedUrl = customTargetUrl?.trim();
   return requestJson("/api/demo/trigger", {
     method: "POST",
-    body: JSON.stringify({ mode, eventType }),
+    body: JSON.stringify({
+      mode,
+      eventType,
+      ...(trimmedUrl ? { customTargetUrl: trimmedUrl } : {}),
+    }),
   });
 }
 

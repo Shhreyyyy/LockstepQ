@@ -1,9 +1,10 @@
 import { Eye, RotateCcw } from "lucide-react";
-import { EventStatus, WebhookEvent } from "../types/webhook";
+import { EventsMetrics, EventStatus, WebhookEvent } from "../types/webhook";
 import { StatusBadge } from "./StatusBadge";
 
 interface EventsTableProps {
   events: WebhookEvent[];
+  metrics: EventsMetrics;
   filter: EventStatus | "ALL";
   onFilterChange: (filter: EventStatus | "ALL") => void;
   onInspect: (event: WebhookEvent) => void;
@@ -29,14 +30,53 @@ function formatRelativeTime(iso: string): string {
   return new Date(iso).toLocaleDateString();
 }
 
+function getLatestResponseBadge(evt: WebhookEvent): { label: string; classes: string } | null {
+  const latestAttempt = evt.attempts[evt.attempts.length - 1];
+  if (!latestAttempt) return null;
+
+  if (latestAttempt.httpStatus !== null) {
+    const isOk = latestAttempt.httpStatus >= 200 && latestAttempt.httpStatus < 300;
+    return {
+      label: `HTTP ${latestAttempt.httpStatus}`,
+      classes: isOk
+        ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+        : latestAttempt.httpStatus === 429
+          ? "border-orange-500/30 bg-orange-500/10 text-orange-300"
+          : "border-rose-500/30 bg-rose-500/10 text-rose-300",
+    };
+  }
+
+  if (latestAttempt.errorMessage?.toLowerCase().includes("timed out")) {
+    return {
+      label: "Timeout 3s",
+      classes: "border-amber-500/30 bg-amber-500/10 text-amber-300",
+    };
+  }
+
+  return {
+    label: "Net Error",
+    classes: "border-rose-500/30 bg-rose-500/10 text-rose-300",
+  };
+}
+
 export function EventsTable({
   events,
+  metrics,
   filter,
   onFilterChange,
   onInspect,
   onReplay,
   replayingId,
 }: EventsTableProps) {
+  const tabCounts: Record<EventStatus | "ALL", number> = {
+    ALL: metrics.total,
+    PENDING: metrics.pending,
+    PROCESSING: metrics.retrying,
+    DELIVERED: metrics.delivered,
+    RETRYING: metrics.retrying,
+    DEAD_LETTER: metrics.deadLetter,
+  };
+
   return (
     <section className="rounded-xl border border-zinc-800/90 bg-zinc-900/70">
       <div className="flex flex-col gap-3 border-b border-zinc-800/90 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
@@ -61,7 +101,7 @@ export function EventsTable({
                     : "text-zinc-400 hover:text-zinc-200"
                 }`}
               >
-                {tab.label}
+                {tab.label} ({tabCounts[tab.key]})
               </button>
             );
           })}
@@ -73,6 +113,7 @@ export function EventsTable({
           <thead>
             <tr className="border-b border-zinc-800/80 text-[11px] font-medium uppercase tracking-wider text-zinc-500">
               <th className="px-4 py-3">Status</th>
+              <th className="px-4 py-3">Response</th>
               <th className="px-4 py-3">Event Type</th>
               <th className="px-4 py-3">Idempotency Key</th>
               <th className="px-4 py-3">Attempts</th>
@@ -84,7 +125,7 @@ export function EventsTable({
           <tbody className="divide-y divide-zinc-800/60">
             {events.length === 0 ? (
               <tr>
-                <td colSpan={7} className="px-4 py-12 text-center text-sm text-zinc-500">
+                <td colSpan={8} className="px-4 py-12 text-center text-sm text-zinc-500">
                   No webhook events match this filter yet. Click{" "}
                   <span className="font-medium text-zinc-300">Send Signed Webhook</span> above to fire a live event.
                 </td>
@@ -92,6 +133,7 @@ export function EventsTable({
             ) : (
               events.map((evt) => {
                 const latestAttempt = evt.attempts[evt.attempts.length - 1];
+                const responseBadge = getLatestResponseBadge(evt);
                 const canReplay =
                   evt.status === "DEAD_LETTER" ||
                   (evt.status === "RETRYING" && Boolean(evt.lastError));
@@ -104,6 +146,17 @@ export function EventsTable({
                   >
                     <td className="whitespace-nowrap px-4 py-3">
                       <StatusBadge status={evt.status} />
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3">
+                      {responseBadge ? (
+                        <span
+                          className={`inline-flex rounded border px-2 py-0.5 font-mono text-[11px] font-medium ${responseBadge.classes}`}
+                        >
+                          {responseBadge.label}
+                        </span>
+                      ) : (
+                        <span className="font-mono text-xs text-zinc-500">—</span>
+                      )}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 font-mono text-xs font-medium text-zinc-200">
                       {evt.eventType}

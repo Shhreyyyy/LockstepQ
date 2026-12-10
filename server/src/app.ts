@@ -15,6 +15,7 @@ import { signPayload } from "./lib/hmac";
 import { prisma } from "./lib/prisma";
 import { checkRedisHealth } from "./lib/redis";
 import { DEFAULT_ENDPOINT_NAME, ensureDefaultEndpoint } from "./lib/seed";
+import { validateCustomTargetUrl } from "./lib/ssrf";
 import { enqueueWebhookDelivery } from "./queues/webhookQueue";
 import { buildDemoWebhookPayload } from "./services/demoPayloads";
 import { processWebhookIngest } from "./services/ingestService";
@@ -44,6 +45,7 @@ function buildCorsOptions(): cors.CorsOptions {
 const DemoTriggerSchema = z.object({
   mode: z.enum(["single", "burst", "duplicate"]),
   eventType: z.string().optional(),
+  customTargetUrl: z.string().trim().optional(),
 });
 
 const ChaosUpdateSchema = z
@@ -122,10 +124,37 @@ export function createApp() {
         return;
       }
 
-      const existingEndpoint = await prisma.webhookEndpoint.findUnique({
-        where: { name: DEFAULT_ENDPOINT_NAME },
-      });
-      const endpoint = existingEndpoint ?? (await ensureDefaultEndpoint());
+      const requestedCustomUrl = parsed.data.customTargetUrl;
+      let endpoint;
+
+      if (requestedCustomUrl && requestedCustomUrl.length > 0) {
+        const validation = validateCustomTargetUrl(requestedCustomUrl);
+        if (!validation.valid) {
+          res.status(400).json({ error: validation.error });
+          return;
+        }
+
+        const customEndpointName = `Custom: ${validation.normalizedUrl}`;
+        endpoint = await prisma.webhookEndpoint.upsert({
+          where: { name: customEndpointName },
+          update: {
+            targetUrl: validation.normalizedUrl,
+            signingSecret: env.defaultSigningSecret,
+            isActive: true,
+          },
+          create: {
+            name: customEndpointName,
+            targetUrl: validation.normalizedUrl,
+            signingSecret: env.defaultSigningSecret,
+            isActive: true,
+          },
+        });
+      } else {
+        const existingEndpoint = await prisma.webhookEndpoint.findUnique({
+          where: { name: DEFAULT_ENDPOINT_NAME },
+        });
+        endpoint = existingEndpoint ?? (await ensureDefaultEndpoint());
+      }
 
       const triggerOne = async (customKey?: string) => {
         const { eventType, payload } = buildDemoWebhookPayload(parsed.data.eventType);
@@ -187,9 +216,11 @@ export function createApp() {
       const validStatuses = Object.values(EventStatus);
 
       const where =
-        statusParam && validStatuses.includes(statusParam as EventStatus)
-          ? { status: statusParam as EventStatus }
-          : undefined;
+        statusParam === "RETRYING"
+          ? { status: { in: [EventStatus.RETRYING, EventStatus.PROCESSING] } }
+          : statusParam && validStatuses.includes(statusParam as EventStatus)
+            ? { status: statusParam as EventStatus }
+            : undefined;
 
       const [events, statusCounts, avgLatencyAgg] = await Promise.all([
         prisma.webhookEvent.findMany({
@@ -352,8 +383,14 @@ export function createApp() {
         return;
 
       case "TIMEOUT":
-        await sleep(5000);
-        if (!res.headersSent) {
+        await new Promise<void>((resolve) => {
+          const timer = setTimeout(resolve, 5000);
+          req.on("close", () => {
+            clearTimeout(timer);
+            resolve();
+          });
+        });
+        if (!res.headersSent && !req.destroyed) {
           res.status(200).json({ received: true, delayedMs: 5000 });
         }
         return;

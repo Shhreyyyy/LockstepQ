@@ -50,6 +50,11 @@ export function EventDrawer({
             <p className="mt-1 font-mono text-xs text-zinc-500">
               Event ID: {event.id}
             </p>
+            {event.endpoint?.targetUrl && (
+              <p className="mt-0.5 break-all font-mono text-[11px] text-zinc-400">
+                Target: {event.endpoint.targetUrl}
+              </p>
+            )}
           </div>
 
           <button
