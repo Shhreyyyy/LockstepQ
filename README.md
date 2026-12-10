@@ -1,7 +1,12 @@
 # LockstepQ
 
-- **Live Demo:** `<LIVE_DEMO_URL>`
-- **60s Demo Video:** `<DEMO_VIDEO_OR_GIF_URL>`
+- **Live Demo:** `https://lockstepq-client-5hwq2qbo3-shrey-9cea.vercel.app/`
+- **60s Demo Video:**
+  
+
+https://github.com/user-attachments/assets/592a96e5-2b14-4cbf-9506-b8c449a1565d
+
+
 
 LockstepQ is an asynchronous webhook ingestion and delivery engine built with Express, PostgreSQL (Prisma), Redis (BullMQ), and React. It verifies HMAC-SHA256 signatures against raw request bytes, enforces database-level idempotency, retries failed deliveries with configurable exponential backoff, and routes exhausted jobs to a Dead-Letter Queue (DLQ) with manual replay.
 
@@ -55,21 +60,22 @@ Run backend tests:
 cd server && npm test
 ```
 
-## Cloud Deployment Environment Variables (Neon + Upstash + Render + Vercel)
+## Cloud Deployment Environment Variables (Neon + Upstash + SnapDeploy + Vercel)
 
 | Platform | Service | Variable | Example / Notes |
 | --- | --- | --- | --- |
 | **Neon** | PostgreSQL | `DATABASE_URL` | `postgresql://user:pass@ep-...pooler...neon.tech/neondb?sslmode=require` |
 | **Upstash** | Redis | `REDIS_URL` | `rediss://default:...@...upstash.io:6379` (`rediss://` auto-enables TLS) |
-| **Render** | Web Service (`server/`) | `PORT` | `4000` |
-| **Render** | Web Service (`server/`) | `NODE_ENV` | `production` |
-| **Render** | Web Service (`server/`) | `DATABASE_URL` | Neon pooled connection string |
-| **Render** | Web Service (`server/`) | `REDIS_URL` | Upstash `rediss://` URL |
-| **Render** | Web Service (`server/`) | `INTERNAL_API_URL` | `https://<your-render-service>.onrender.com` |
-| **Render** | Web Service (`server/`) | `RUN_EMBEDDED_WORKER` | `true` (runs API + BullMQ worker in one process) |
-| **Render** | Web Service (`server/`) | `DEFAULT_SIGNING_SECRET` | `whsec_lockstepq_demo_2026` |
-| **Render** | Web Service (`server/`) | `CORS_ORIGIN` | `https://<your-vercel-app>.vercel.app` |
-| **Vercel** | Static Site (`client/`) | `VITE_API_URL` | `https://<your-render-service>.onrender.com` |
+| **SnapDeploy** | Container (`server/`) | `PORT` | `4000` |
+| **SnapDeploy** | Container (`server/`) | `NODE_ENV` | `production` |
+| **SnapDeploy** | Container (`server/`) | `VITEST` | `false` |
+| **SnapDeploy** | Container (`server/`) | `DATABASE_URL` | Neon pooled connection string |
+| **SnapDeploy** | Container (`server/`) | `REDIS_URL` | Upstash `rediss://` URL |
+| **SnapDeploy** | Container (`server/`) | `INTERNAL_API_URL` | `http://127.0.0.1:4000` |
+| **SnapDeploy** | Container (`server/`) | `RUN_EMBEDDED_WORKER` | `true` (runs API + BullMQ worker in one process) |
+| **SnapDeploy** | Container (`server/`) | `DEFAULT_SIGNING_SECRET` | `whsec_lockstepq_demo_2026` |
+| **SnapDeploy** | Container (`server/`) | `CORS_ORIGIN` | `https://lockstep-q.vercel.app` |
+| **Vercel** | Static Site (`client/`) | `VITE_API_URL` | `https://lockstepq-63ed6.containers.snapdeploy.app` |
 
 Render build & start commands (`Root Directory: server`):
 - **Build:** `npm install && npm run build`
