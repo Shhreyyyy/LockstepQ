@@ -1,6 +1,6 @@
 # LockstepQ
 
-- **Live Demo:** `https://lockstepq-client-5hwq2qbo3-shrey-9cea.vercel.app/`
+- **Live Demo:** https://lockstepq-client-5hwq2qbo3-shrey-9cea.vercel.app/
 - **60s Demo Video:**
   
 
