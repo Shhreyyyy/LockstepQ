@@ -1,7 +1,7 @@
 # LockstepQ
 
 - **Live Demo:** https://lockstepq-client-5hwq2qbo3-shrey-9cea.vercel.app/
-- **60s Demo Video:**
+- **Demo Video:**
   
 
 https://github.com/user-attachments/assets/592a96e5-2b14-4cbf-9506-b8c449a1565d
